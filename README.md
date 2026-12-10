@@ -1,14 +1,12 @@
 # 📩 Traductor de burocracia
 
-Aplicación web hecha con **LangChain 0.3 (LCEL)** y **Streamlit** que analiza notificaciones administrativas (multas, requerimientos de Hacienda, liquidaciones) para extraer sus datos clave, explicarlas en lenguaje llano, resolver dudas en un chat con memoria y generar borradores formales de respuesta.
-
-> ⚠️ **Uso responsable:** Herramienta meramente orientativa. No sustituye el asesoramiento de un profesional ni tiene validez jurídica.
+Aplicación web hecha con **LangChain 0.3 (LCEL)** y **Streamlit** que analiza notificaciones administrativas para extraer sus datos, explicarlas, resolver dudas en un chat con memoria y generar borradores formales de respuesta.
 
 ---
 
 ## 💻 Entorno de desarrollo
 
-- **Sistema operativo:** macOS
+- **Sistema operativo:** En nuestro caso MacOS
 - **Lenguaje y frameworks:** Python 3, LangChain 0.3 (LCEL), Pydantic v2 y Streamlit
 
 ---
@@ -58,9 +56,7 @@ practica_burocracia/
 ## 🤖 Proveedores y modelos probados
 
 - **Google Gemini:** `gemini-3.8-flash`, `gemini-3.5-flash-lite`
-- **OpenAI:** `gpt-4o-mini`, `gpt-4o`
-
-La extracción estructurada usa siempre `temperature=0` para garantizar precisión en importes, fechas y referencias; la explicación, el chat y el borrador usan la temperatura seleccionada en la barra lateral.
+- **OpenAI:** `gpt-4o-mini`
 
 ---
 
@@ -72,22 +68,23 @@ La extracción estructurada usa siempre `temperature=0` para garantizar precisi�
 
 ---
 
-## 📚 Preguntas del apartado 5.1 (Salida estructurada)
+## 📚 Preguntas del apartado 5.1
 
 1. **¿Qué es Pydantic y cómo se define una clase con `BaseModel`? ¿Para qué sirve `Field(description=...)`?**  
-   Pydantic es una librería de Python para definir esquemas de datos y validar sus tipos automáticamente. Se crea una clase heredando de `BaseModel` con atributos tipados (`str`, `int`, `float`, `Literal`, etc.). `Field(description=...)` añade descripciones a cada campo que se envían en el esquema JSON al modelo, guiándolo para que sepa exactamente qué dato extraer.
+   Pydantic es una herramienta de Python que sirve para darle una estructura fija a los datos y comprobar automáticamente que cada dato sea del formato correcto (por ejemplo, que un número sea realmente un número y no texto).  
+   Para usarla, creas una plantilla (una clase basada en `BaseModel`) donde listas los datos que esperas recibir y de qué tipo son (texto, números enteros, decimales, opciones cerradas, etc.). Por su parte, `Field(description=...)` sirve para dejarle pequeñas notas o instrucciones al modelo de inteligencia artificial sobre qué significa cada campo, ayudándole a entender exactamente qué información debe buscar y extraer.
 
-2. **¿Qué devuelve `modelo.with_structured_output(MiClase)`? ¿Se puede encadenar con `|`? ¿Qué devuelve `invoke()`?**  
-   Devuelve un `Runnable` que obliga al modelo a responder respetando el esquema de `MiClase`. Se encadena directamente con LCEL (`prompt | modelo.with_structured_output(MiClase)`) y `invoke()` devuelve directamente una instancia validada de `MiClase` en lugar de un `AIMessage`.
+3. **¿Qué devuelve `modelo.with_structured_output(MiClase)`? ¿Se puede encadenar con `|`? ¿Qué devuelve `invoke()`?**  
+   Devuelve una versión configurada del modelo que está obligada a responder siguiendo al pie de la letra la estructura de `MiClase`. Sí se puede conectar con otras piezas usando el símbolo `|` (por ejemplo: `prompt | modelo.with_structured_output(MiClase)`). Al ejecutar `invoke()`, en lugar de recibir un mensaje de texto normal, obtienes directamente un objeto de `MiClase` ya ordenado y listo para usar en tu código.
 
-3. **¿Cómo se indica que un campo es opcional? ¿Qué ocurre si el documento no contiene ese dato?**  
-   Usando `Optional[tipo] = Field(default=None, ...)`. Si el dato no aparece en el documento, el modelo devuelve `null` y el atributo toma el valor `None` en Python sin dar error.
+4. **¿Cómo se indica que un campo es opcional? ¿Qué ocurre si el documento no contiene ese dato?**  
+   Se indica envolviendo el tipo de dato con `Optional` y dándole un valor vacío por defecto, así: `Optional[tipo] = Field(default=None, ...)`. Si el documento no menciona ese dato, el modelo lo deja vacío (`null`) y en Python ese campo simplemente queda como `None`, evitando que el programa falle o se detenga por falta de información.
 
-4. **¿Funciona igual con `ChatOpenAI` y con `ChatGoogleGenerativeAI`?**  
-   Sí. Ambos implementan `.with_structured_output(MiClase)` con la misma interfaz y devuelven el objeto Pydantic validado, aunque cada proveedor lo resuelva internamente con su propia API.
+5. **¿Funciona igual con `ChatOpenAI` y con `ChatGoogleGenerativeAI`?**  
+   Sí, funcionan exactamente igual desde tu punto de vista. Ambos tienen la misma función `.with_structured_output(MiClase)` y ambos te entregan el resultado ordenado con la misma estructura, aunque por detrás cada empresa use sus propios mecanismos internos para lograrlo.
 
-5. **¿Se puede hacer streaming de una salida estructurada? ¿Tiene sentido en este caso?**  
-   Se pueden recibir objetos parciales, pero aquí no tiene sentido porque la ficha necesita todos sus campos completos y validados para calcular fechas, pintar las métricas y guardarse en `st.session_state`. Es más limpio usar `invoke()` con `st.spinner()`.
+6. **¿Se puede hacer streaming de una salida estructurada? ¿Tiene sentido en este caso?**  
+   Técnicamente es posible ir recibiendo los datos por partes a medida que se generan, pero en este proyecto no resulta útil. La ficha necesita tener todos sus datos completos y revisados antes de poder calcular fechas, mostrar las métricas en pantalla o guardarse en la memoria de la aplicación (`st.session_state`). Por eso, es mucho más práctico esperar el resultado completo con `invoke()` mientras se muestra un indicador de carga (`st.spinner()`).
 
-6. **¿Cómo conviertes el objeto a texto para pasarlo como variable a otra plantilla?**  
-   Con `ficha.model_dump_json(indent=2)`. Pasarlo como variable (`{"ficha": ficha_json}`) evita tener que escapar llaves `{}` dentro de las plantillas de prompts.
+7. **¿Cómo conviertes el objeto a texto para pasarlo como variable a otra plantilla?**  
+   Usando `ficha.model_dump_json(indent=2)`, que transforma toda la estructura de datos en un texto organizado en formato JSON. Al pasarlo como una variable independiente (`{"ficha": ficha_json}`), evitas que las llaves `{}` del texto confundan a la plantilla del prompt y provoquen errores de lectura.
